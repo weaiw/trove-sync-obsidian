@@ -1,0 +1,20 @@
+{
+  "name": "trove-sync",
+  "version": "0.1.0",
+  "description": "Trove AI → Obsidian one-shot sync plugin",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "node esbuild.config.mjs production",
+    "version": "node -e \"require('fs').writeFileSync('manifest.json', JSON.stringify({...require('./manifest.json'), version: process.env.npm_package_version}, null, 2) + '\\n')\""
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "^0.23.0",
+    "obsidian": "^1.4.16",
+    "tslib": "^2.6.2",
+    "typescript": "^5.4.5"
+  }
+}
