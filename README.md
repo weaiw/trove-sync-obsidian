@@ -18,12 +18,15 @@
 
 > Obsidian 社区市场审核走 1–2 周;本插件目前先支持手动安装。
 
-### Step 1: build 产物
+### Step 1: clone + build 产物
 ```bash
-cd ~/.hermes/hermeswork/trove-sync-obsidian
+git clone https://github.com/weaiw/trove-sync-obsidian.git
+cd trove-sync-obsidian
 npm install
 npm run build
 ```
+
+> **不想 build?** 直接从 [Releases 页面](https://github.com/weaiw/trove-sync-obsidian/releases/latest) 下载 `main.js` / `manifest.json` / `styles.css` 三个文件,跳到 Step 2。
 
 build 产物:`main.js` / `manifest.json` / `styles.css`(根目录)。
 
