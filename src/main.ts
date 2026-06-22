@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, PluginSettings, SyncStats } from "./types";
 import { TroveClient } from "./api";
 import { SyncStateStore } from "./sync_state";
 import { writeArticle, computeFilename } from "./writer";
+import { parseNote } from "./parse";
 import { TroveSettingTab } from "./settings";
 
 export default class TroveSyncPlugin extends Plugin {
@@ -27,7 +28,8 @@ export default class TroveSyncPlugin extends Plugin {
         try {
           const s = await this.runOnce();
           new Notice(
-            `Trove AI: 拉取 ${s.pulled}, 写入 ${s.written}, 跳过 ${s.skipped}`
+            `Trove AI: 写入 ${s.written}, 回写 ${s.pushed}` +
+              (s.conflicts ? `, 冲突 ${s.conflicts}(服务器较新已跳过)` : "")
           );
         } catch (e: any) {
           new Notice(`Trove AI 同步失败: ${e?.message ?? e}`, 8000);
@@ -87,7 +89,7 @@ export default class TroveSyncPlugin extends Plugin {
   }
 
   /** One full sweep — pull all not-yet-synced articles, write them. */
-  async runOnce(): Promise<{ pulled: number; written: number; skipped: number }> {
+  async runOnce(): Promise<{ pulled: number; written: number; skipped: number; pushed: number; conflicts: number }> {
     if (this.running) {
       throw new Error("已经在同步中，请稍候");
     }
@@ -153,6 +155,7 @@ export default class TroveSyncPlugin extends Plugin {
             state.synced[a.id] = {
               file: rel,
               synced_at: new Date().toISOString(),
+              server_updated_at: a.updated_at,
             };
             written++;
           } catch (e) {
@@ -164,6 +167,58 @@ export default class TroveSyncPlugin extends Plugin {
         cursor = page.next_cursor;
       }
 
+      // ── Push 阶段:把本地改动回写到服务器(双向同步)──────────────────
+      let pushed = 0;
+      let conflicts = 0;
+      if (this.settings.pushLocalEdits) {
+        for (const [id, info] of Object.entries(state.synced)) {
+          const rel = info.file;
+          if (!rel || rel === "(discovered-via-scan)") continue;
+          let stat: { mtime: number } | null = null;
+          try {
+            stat = (await this.app.vault.adapter.stat(rel)) as any;
+          } catch {
+            continue;
+          }
+          if (!stat) continue;
+          const syncedMs = info.synced_at ? Date.parse(info.synced_at) : 0;
+          // 3s 容差:刚写入的文件 mtime≈synced_at,避免误判为"本地改动"
+          if (!(stat.mtime > syncedMs + 3000)) continue;
+
+          let rawMd: string;
+          try {
+            rawMd = await this.app.vault.adapter.read(rel);
+          } catch {
+            continue;
+          }
+          const parsed = parseNote(rawMd);
+          if (!parsed.id || parsed.id !== id) continue; // 防呆:id 对不上不回写
+
+          const base = info.server_updated_at || parsed.updatedAt || null;
+          try {
+            const res = await client.updateArticle(id, {
+              title: parsed.title || undefined,
+              clean_content: parsed.content,
+              base_updated_at: base,
+            });
+            if (res.status === 409) {
+              conflicts++;
+              console.warn("Trove: 回写冲突(服务器较新),跳过", rel);
+              continue;
+            }
+            if (res.status >= 400) {
+              console.error("Trove: 回写失败", rel, res.text?.slice(0, 160));
+              continue;
+            }
+            if (res.json?.updated_at) info.server_updated_at = res.json.updated_at;
+            info.synced_at = new Date().toISOString();
+            pushed++;
+          } catch (e) {
+            console.error("Trove: 回写异常", rel, e);
+          }
+        }
+      }
+
       if (serverTime) state.last_sync_at = serverTime;
       await store.save(state);
 
@@ -172,8 +227,8 @@ export default class TroveSyncPlugin extends Plugin {
       this.settings.lastSyncServerTime = serverTime;
       await this.saveSettings();
 
-      this.updateStatusBar("ok", `+${written} 篇`);
-      return { pulled, written, skipped };
+      this.updateStatusBar("ok", `+${written} 篇` + (pushed ? ` ↑${pushed}` : ""));
+      return { pulled, written, skipped, pushed, conflicts };
     } catch (e: any) {
       this.updateStatusBar("error", e?.message ?? "失败");
       throw e;

@@ -1,9 +1,9 @@
 {
   "id": "trove-sync",
   "name": "Trove AI Sync",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.4.0",
-  "description": "Pull articles from your Trove AI knowledge base into this Obsidian vault as a one-shot snapshot. Local edits and server-side updates never overwrite each other.",
+  "description": "Two-way sync with your Trove AI knowledge base: pull new articles into this vault, and push your local edits (body + title) back. Conflicts (server changed meanwhile) are detected and skipped.",
   "author": "Trove AI",
   "authorUrl": "",
   "isDesktopOnly": false

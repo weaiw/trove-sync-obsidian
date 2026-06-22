@@ -84,6 +84,18 @@ export class TroveSettingTab extends PluginSettingTab {
         })
       );
 
+    new Setting(containerEl)
+      .setName("回写本地修改（双向同步）")
+      .setDesc(
+        "开启后,你在 Obsidian 里改过的文章「正文」和标题会回写到 Trove AI。若服务器在你编辑期间也变过,会判为冲突并跳过(保留服务器版本)。摘要/标签不回写。"
+      )
+      .addToggle((t) =>
+        t.setValue(this.plugin.settings.pushLocalEdits).onChange(async (v) => {
+          this.plugin.settings.pushLocalEdits = v;
+          await this.plugin.saveSettings();
+        })
+      );
+
     // Stats / actions
     containerEl.createEl("h3", { text: "状态与操作" });
 
@@ -107,7 +119,8 @@ export class TroveSettingTab extends PluginSettingTab {
             try {
               const s = await this.plugin.runOnce();
               new Notice(
-                `Trove AI: 拉取 ${s.pulled}, 写入 ${s.written}, 跳过 ${s.skipped}`
+                `Trove AI: 写入 ${s.written}, 回写 ${s.pushed}` +
+                  (s.conflicts ? `, 冲突 ${s.conflicts}` : "")
               );
               this.display();
             } catch (e: any) {

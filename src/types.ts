@@ -6,6 +6,7 @@ export interface PluginSettings {
   subfolder: string;           // under vault root, default "Trove"
   intervalSeconds: number;     // 0 = manual only, else auto-poll
   enabled: boolean;
+  pushLocalEdits: boolean;     // 双向:把本地改动回写到服务器
   lastSyncAt: string | null;   // ISO; persisted across restarts
   lastSyncServerTime: string | null;  // server `server_time` from last response
   totalSynced: number;         // counter shown in settings
@@ -17,10 +18,18 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   subfolder: "Trove",
   intervalSeconds: 300,
   enabled: false,
+  pushLocalEdits: true,
   lastSyncAt: null,
   lastSyncServerTime: null,
   totalSynced: 0,
 };
+
+export interface SyncUpdateResponse {
+  id: string;
+  updated_at: string;
+  changed: boolean;
+  reembedded: boolean;
+}
 
 export interface SyncArticle {
   id: string;
@@ -54,5 +63,5 @@ export interface SyncStats {
 export interface SyncStateFile {
   version: number;
   last_sync_at: string | null;
-  synced: Record<string, { file: string; synced_at: string }>;
+  synced: Record<string, { file: string; synced_at: string; server_updated_at?: string }>;
 }
